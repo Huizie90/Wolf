@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Wolf Spot | Beheer</title>
+  <style>
+    body{font:16px system-ui;margin:0;background:#f4f5ef;color:#173d32}
+    header{background:#173d32;color:white;padding:22px 7vw}
+    main{max-width:1000px;margin:28px auto;padding:0 18px}
+    .card{background:white;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 2px 12px #0001}
+    button{border:0;border-radius:9px;padding:10px 15px;margin:5px;background:#173d32;color:white;cursor:pointer}
+    button.reject{background:#9b3939} img{max-width:260px;border-radius:10px;display:block;margin:10px 0}
+    input{padding:10px;width:min(420px,90%);margin:5px 0}
+    .muted{color:#66736c}
+  </style>
+</head>
+<body>
+<header><h1>🐺 WOLF SPOT</h1><div>Beheerdersomgeving · Meldingen verifiëren</div></header>
+<main>
+  <div class="card">
+    <h2>Firebase beheer koppelen</h2>
+    <p class="muted">Vul de Firebase webconfig in de code van dit bestand in en zet moderator-authenticatie aan voordat je dit online publiceert.</p>
+    <input id="email" type="email" placeholder="Beheerder e-mailadres"><br>
+    <input id="password" type="password" placeholder="Wachtwoord"><br>
+    <button id="login">Inloggen</button><button id="logout">Uitloggen</button>
+    <p id="status" class="muted">Niet verbonden.</p>
+  </div>
+  <h2>Openstaande meldingen</h2>
+  <div id="reports" class="muted">Log in om meldingen te laden.</div>
+</main>
+<script type="module">
+  // Vul deze waarden aan vanuit Firebase Console > Projectinstellingen > Web-app.
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+  import { getFirestore, collection, query, where, onSnapshot, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+  const config = {
+    apiKey: "VUL_HIER_IN", authDomain: "VUL_HIER_IN",
+    projectId: "VUL_HIER_IN", storageBucket: "VUL_HIER_IN",
+    messagingSenderId: "VUL_HIER_IN", appId: "VUL_HIER_IN"
+  };
+  const status = document.querySelector('#status');
+  const reports = document.querySelector('#reports');
+  let auth, db, stop;
+  const configured = !Object.values(config).some(v => v === "VUL_HIER_IN");
+  if (configured) { const app=initializeApp(config); auth=getAuth(app); db=getFirestore(app); }
+  else status.textContent='Nog niet gekoppeld: vul eerst de Firebase-configuratie in de broncode in.';
+  document.querySelector('#login').onclick = async () => {
+    if(!configured) return;
+    try {
+      await signInWithEmailAndPassword(auth, document.querySelector('#email').value, document.querySelector('#password').value);
+      status.textContent='Ingelogd.'; watch();
+    } catch(e) { status.textContent='Inloggen mislukt: '+e.message; }
+  };
+  document.querySelector('#logout').onclick = async () => { if(auth) await signOut(auth); if(stop) stop(); reports.textContent='Uitgelogd.'; };
+  function watch() {
+    if(stop) stop();
+    stop=onSnapshot(query(collection(db,'reports'),where('status','==','pending')), snap => {
+      reports.innerHTML='';
+      if(snap.empty) { reports.textContent='Geen openstaande meldingen.'; return; }
+      snap.forEach(item => {
+        const d=item.data(), card=document.createElement('section'); card.className='card';
+        const title=document.createElement('h3'); title.textContent='Melding '+item.id; card.append(title);
+        const img=document.createElement('img'); img.src=d.photoUrl; img.alt='Foto bij wolvenmelding'; card.append(img);
+        const meta=document.createElement('p'); meta.textContent='GPS: '+d.latitude+', '+d.longitude; card.append(meta);
+        const approve=document.createElement('button'); approve.textContent='Goedkeuren';
+        approve.onclick=()=>updateDoc(doc(db,'reports',item.id),{status:'approved',approvedAt:serverTimestamp()});
+        const reject=document.createElement('button'); reject.textContent='Afwijzen'; reject.className='reject';
+        reject.onclick=()=>updateDoc(doc(db,'reports',item.id),{status:'rejected',reviewedAt:serverTimestamp()});
+        card.append(approve,reject); reports.append(card);
+      });
+    });
+  }
+</script>
+</body></html>
