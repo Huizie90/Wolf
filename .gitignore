@@ -3,3 +3,6 @@ build/
 node_modules/
 functions/lib/
 *.jks
+sleutel.json
+sleutel.json
+functions/sleutel.json
