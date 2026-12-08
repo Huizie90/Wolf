@@ -1,4 +1,4 @@
-<!doctype html>
+8<!doctype html>
 <html lang="nl">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -20,8 +20,8 @@
   <div class="card">
     <h2>Firebase beheer koppelen</h2>
     <p class="muted">Vul de Firebase webconfig in de code van dit bestand in en zet moderator-authenticatie aan voordat je dit online publiceert.</p>
-    <input id="email" type="email" placeholder="Beheerder e-mailadres"><br>
-    <input id="password" type="password" placeholder="Wachtwoord"><br>
+    <input id="email" type="email" name="email" autocomplete="username" placeholder="Beheerder e-mailadres"><br>
+    <input id="password" type="password" name="password" autocomplete="current-password" placeholder="Wachtwoord"><br>
     <button id="login">Inloggen</button><button id="logout">Uitloggen</button>
     <p id="status" class="muted">Niet verbonden.</p>
   </div>
@@ -31,7 +31,7 @@
 <script type="module">
   // Vul deze waarden aan vanuit Firebase Console > Projectinstellingen > Web-app.
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-  import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
   import { getFirestore, collection, query, where, onSnapshot, doc, updateDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
   const config = {
     apiKey: "AIzaSyAq89FdlcEAqQ3fbyNhjHNfdL6ugAQuyuc", authDomain: "wolf-2e8fe.firebaseapp.com",
@@ -44,6 +44,7 @@
   const configured = !Object.values(config).some(v => v === "VUL_HIER_IN");
   if (configured) { const app=initializeApp(config); auth=getAuth(app); db=getFirestore(app); }
   else status.textContent='Nog niet gekoppeld: vul eerst de Firebase-configuratie in de broncode in.';
+  if (configured) onAuthStateChanged(auth, u => { if (u) { status.textContent = 'Ingelogd als ' + u.email + '.'; watch(); } });
   document.querySelector('#login').onclick = async () => {
     if(!configured) return;
     try {

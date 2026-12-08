@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -121,12 +122,35 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class MapPage extends StatelessWidget {
+class MapPage extends StatefulWidget {
   final LatLng? myLocation;
   const MapPage({super.key, required this.myLocation});
 
   @override
+  State<MapPage> createState() => _MapPageState();
+}
+
+class _MapPageState extends State<MapPage> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Elke minuut opnieuw tekenen, zodat verlopen meldingen direct van de kaart verdwijnen.
+    _timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final myLocation = widget.myLocation;
     return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: FirebaseFirestore.instance.collection('publicReports')
           .orderBy('publishedAt', descending: true).snapshots(),
@@ -141,6 +165,14 @@ class MapPage extends StatelessWidget {
         }
         for (final doc in snapshot.data?.docs ?? []) {
           final data = doc.data();
+          // Alleen meldingen die nog niet verlopen zijn (3 uur na publicatie).
+          DateTime? expires;
+          if (data['expiresAt'] is Timestamp) {
+            expires = (data['expiresAt'] as Timestamp).toDate();
+          } else if (data['publishedAt'] is Timestamp) {
+            expires = (data['publishedAt'] as Timestamp).toDate().add(const Duration(hours: 3));
+          }
+          if (expires == null || !expires.isAfter(DateTime.now())) continue;
           final lat = data['mapLatitude'];
           final lng = data['mapLongitude'];
           if (lat is num && lng is num) {
@@ -188,7 +220,7 @@ class MapPage extends StatelessWidget {
                 child: Row(children: const [
                   Icon(Icons.verified_user, color: leaf),
                   SizedBox(width: 10),
-                  Expanded(child: Text('Alle zichtbare meldingen zijn door een beheerder goedgekeurd.')),
+                  Expanded(child: Text('Alle meldingen zijn door een beheerder goedgekeurd en blijven 3 uur op de kaart.')),
                 ]),
               ),
             ),
