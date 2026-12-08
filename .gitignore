@@ -6,3 +6,6 @@ functions/lib/
 sleutel.json
 sleutel.json
 functions/sleutel.json
+sleutel.json
+functions/sleutel.json
+*.json.key
